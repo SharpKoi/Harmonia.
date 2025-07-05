@@ -135,8 +135,8 @@ class _TagFilterDialogState extends State<TagFilterDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!isDeleteMode) const Text('Select tags to filter music:'),
-            if (isDeleteMode) const Text('Long press to exit delete mode'),
+            // if (!isDeleteMode) const Text('Select tags to filter music:'),
+            if (isDeleteMode) const Text('Long press to exit delete mode', style: TextStyle(color: Colors.blueGrey),),
             const SizedBox(height: 16),
             Flexible(
               child: GridView.builder(

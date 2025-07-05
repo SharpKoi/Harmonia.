@@ -1,0 +1,355 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import '../models/tag.dart';
+import '../services/tag_storage_service.dart';
+
+class TagManagementDialog extends StatefulWidget {
+  final Map<String, Tag> tagMap;
+  final List<String> selectedTags;
+  final Function(List<String>) onTagsSelected;
+  final Function() onTagsUpdated;
+
+  const TagManagementDialog({
+    super.key,
+    required this.tagMap,
+    required this.selectedTags,
+    required this.onTagsSelected,
+    required this.onTagsUpdated,
+  });
+
+  @override
+  State<TagManagementDialog> createState() => _TagManagementDialogState();
+}
+
+class _TagManagementDialogState extends State<TagManagementDialog> {
+  late Map<String, Tag> _tagMap;
+  late List<String> _selectedTags;
+  bool isDeleteMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tagMap = Map.from(widget.tagMap);
+    _selectedTags = List.from(widget.selectedTags);
+  }
+
+  Future<void> _deleteTag(Tag tag, StateSetter setDialogState) async {
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('🗑️'),
+        content: Text('Are you sure you want to delete "${tag.name}"? This will remove it from all songs.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await TagStorageService.removeTag(tag.name);
+        
+        // Update dialog state
+        setDialogState(() {
+          _tagMap.remove(tag.name);
+          _selectedTags.remove(tag.name);
+        });
+        
+        widget.onTagsUpdated();
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Deleted tag "${tag.name}"'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete tag: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Row(
+        children: [
+          const Text('🏷️ Manage Tags', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+          if (isDeleteMode) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.red.withAlpha(25),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red),
+              ),
+              child: const Text(
+                'Delete Mode',
+                style: TextStyle(
+                  color: Colors.red,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Create new tag section
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        decoration: InputDecoration(
+                          labelText: 'Create New Tag',
+                          border: const OutlineInputBorder(),
+                          focusedBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                              color: Colors.black,
+                              width: 2.0,
+                            ),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        onSubmitted: (tagName) async {
+                          if (tagName.trim().isNotEmpty) {
+                            final newTag = Tag(name: tagName.trim(), color: Colors.blue.toARGB32());
+                            await TagStorageService.addTag(newTag);
+                            setDialogState(() {
+                              _tagMap[tagName.trim()] = newTag;
+                              _selectedTags.add(tagName.trim());
+                            });
+                            widget.onTagsUpdated();
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () async {
+                        Color selectedColor = Colors.blue;
+                        final Color? pickedColor = await showDialog<Color>(
+                          context: context,
+                          builder: (BuildContext context) {
+                            return AlertDialog(
+                              title: const Text('Pick a color'),
+                              content: SingleChildScrollView(
+                                child: ColorPicker(
+                                  pickerColor: selectedColor,
+                                  onColorChanged: (Color color) {
+                                    selectedColor = color;
+                                  },
+                                  pickerAreaHeightPercent: 0.8,
+                                ),
+                              ),
+                              actions: <Widget>[
+                                TextButton(
+                                  child: const Text('Cancel'),
+                                  onPressed: () {
+                                    Navigator.of(context).pop();
+                                  },
+                                ),
+                                TextButton(
+                                  child: const Text('Select'),
+                                  onPressed: () {
+                                    Navigator.of(context).pop(selectedColor);
+                                  },
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                        if (pickedColor != null) {
+                          // Color picker functionality can be enhanced here
+                        }
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.blue,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withAlpha(50),
+                              spreadRadius: 1,
+                              blurRadius: 3,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(25),
+                            spreadRadius: 1,
+                            blurRadius: 3,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: IconButton(
+                        onPressed: () async {
+                          // Create tag functionality
+                        },
+                        icon: const Icon(LucideIcons.plus, size: 24, color: Colors.black),
+                        tooltip: 'Create tag',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
+                // Existing tags section
+                if (!isDeleteMode) const Text('Select existing tags:', style: TextStyle(fontWeight: FontWeight.bold)),
+                if (isDeleteMode) const Text('Long press to exit delete mode', style: TextStyle(color: Colors.blueGrey)),
+                const SizedBox(height: 8),
+                if (_tagMap.isNotEmpty)
+                  Flexible(
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        childAspectRatio: 3,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 8,
+                      ),
+                      itemCount: _tagMap.length,
+                      itemBuilder: (context, index) {
+                        final tag = _tagMap.values.elementAt(index);
+                        final isSelected = _selectedTags.contains(tag.name);
+                        
+                        return GestureDetector(
+                          onLongPress: () {
+                            setDialogState(() {
+                              isDeleteMode = !isDeleteMode;
+                            });
+                          },
+                          child: Stack(
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: Color(tag.color).withAlpha(25),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: Color(tag.color),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Checkbox(
+                                      value: isSelected,
+                                      onChanged: isDeleteMode ? null : (bool? value) {
+                                        setDialogState(() {
+                                          if (value == true) {
+                                            _selectedTags.add(tag.name);
+                                          } else {
+                                            _selectedTags.remove(tag.name);
+                                          }
+                                        });
+                                      },
+                                    ),
+                                    Expanded(
+                                      child: Center(
+                                        child: Text(
+                                          tag.name,
+                                          style: const TextStyle(fontSize: 14),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (isDeleteMode)
+                                Positioned(
+                                  top: 4,
+                                  right: 4,
+                                  child: GestureDetector(
+                                    onTap: () => _deleteTag(tag, setDialogState),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.red,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.close,
+                                        color: Colors.white,
+                                        size: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                else
+                  const Text(
+                    'No existing tags',
+                    style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () {
+            widget.onTagsSelected(_selectedTags);
+            Navigator.of(context).pop();
+          },
+          child: const Text('Confirm'),
+        ),
+      ],
+    );
+  }
+} 
