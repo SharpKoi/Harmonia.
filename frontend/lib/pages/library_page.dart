@@ -13,6 +13,7 @@ import '../services/music_import_service.dart';
 import '../services/music_storage_service.dart';
 import '../services/tag_storage_service.dart';
 import '../widgets/music_edit_dialog.dart';
+import '../widgets/music_control_pane.dart';
 
 final logger = Logger();
 
@@ -611,6 +612,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   ),
                 ),
               ),
+        bottomNavigationBar: const MusicControlPane(),
       ),
     );
   }

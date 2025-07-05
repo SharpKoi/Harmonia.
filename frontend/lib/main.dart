@@ -3,6 +3,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'models/song.dart';
 import 'models/tag.dart';
 import 'pages/library_page.dart';
+import 'services/music_player_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,6 +12,10 @@ void main() async {
   Hive.registerAdapter(SongAdapter());
   await Hive.openBox<Song>('songs');
   await Hive.openBox<Tag>('tags');
+  
+  // Initialize music player service
+  await MusicPlayerService().initialize();
+  
   runApp(const HarmoniaApp());
 }
 
