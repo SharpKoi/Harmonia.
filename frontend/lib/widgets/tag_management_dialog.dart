@@ -26,12 +26,68 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
   late Map<String, Tag> _tagMap;
   late List<String> _selectedTags;
   bool isDeleteMode = false;
+  final TextEditingController _newTagController = TextEditingController();
+  Color _selectedColor = Colors.blue;
 
   @override
   void initState() {
     super.initState();
     _tagMap = Map.from(widget.tagMap);
     _selectedTags = List.from(widget.selectedTags);
+  }
+
+  @override
+  void dispose() {
+    _newTagController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _createTag() async {
+    final tagName = _newTagController.text.trim();
+    if (tagName.isEmpty) return;
+    
+    if (_tagMap.containsKey(tagName)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Tag "$tagName" already exists'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      final newTag = Tag(name: tagName, color: _selectedColor.toARGB32());
+      await TagStorageService.addTag(newTag);
+      
+      setState(() {
+        _tagMap[tagName] = newTag;
+        _selectedTags.add(tagName);
+      });
+      
+      _newTagController.clear();
+      widget.onTagsUpdated();
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Created tag "$tagName"'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to create tag: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _deleteTag(Tag tag, StateSetter setDialogState) async {
@@ -127,6 +183,7 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
                   children: [
                     Expanded(
                       child: TextField(
+                        controller: _newTagController,
                         decoration: InputDecoration(
                           labelText: 'Create New Tag',
                           border: const OutlineInputBorder(),
@@ -139,22 +196,13 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                         onSubmitted: (tagName) async {
-                          if (tagName.trim().isNotEmpty) {
-                            final newTag = Tag(name: tagName.trim(), color: Colors.blue.toARGB32());
-                            await TagStorageService.addTag(newTag);
-                            setDialogState(() {
-                              _tagMap[tagName.trim()] = newTag;
-                              _selectedTags.add(tagName.trim());
-                            });
-                            widget.onTagsUpdated();
-                          }
+                          await _createTag();
                         },
                       ),
                     ),
                     const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () async {
-                        Color selectedColor = Colors.blue;
                         final Color? pickedColor = await showDialog<Color>(
                           context: context,
                           builder: (BuildContext context) {
@@ -162,9 +210,11 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
                               title: const Text('Pick a color'),
                               content: SingleChildScrollView(
                                 child: ColorPicker(
-                                  pickerColor: selectedColor,
+                                  pickerColor: _selectedColor,
                                   onColorChanged: (Color color) {
-                                    selectedColor = color;
+                                    setDialogState(() {
+                                      _selectedColor = color;
+                                    });
                                   },
                                   pickerAreaHeightPercent: 0.8,
                                 ),
@@ -179,7 +229,7 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
                                 TextButton(
                                   child: const Text('Select'),
                                   onPressed: () {
-                                    Navigator.of(context).pop(selectedColor);
+                                    Navigator.of(context).pop(_selectedColor);
                                   },
                                 ),
                               ],
@@ -187,14 +237,16 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
                           },
                         );
                         if (pickedColor != null) {
-                          // Color picker functionality can be enhanced here
+                          setDialogState(() {
+                            _selectedColor = pickedColor;
+                          });
                         }
                       },
                       child: Container(
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: Colors.blue,
+                          color: _selectedColor,
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 8),
                           boxShadow: [
@@ -225,7 +277,7 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
                       ),
                       child: IconButton(
                         onPressed: () async {
-                          // Create tag functionality
+                          await _createTag();
                         },
                         icon: const Icon(LucideIcons.plus, size: 24, color: Colors.black),
                         tooltip: 'Create tag',
