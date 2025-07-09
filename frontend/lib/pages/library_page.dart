@@ -133,7 +133,9 @@ class _LibraryPageState extends State<LibraryPage> {
           String? path = await FilesystemPicker.open(
             title: '選擇音樂檔案',
             context: context,
-            rootDirectory: Directory('/storage/emulated/0/'),
+            rootDirectory: Platform.isAndroid 
+                ? Directory('/storage/emulated/0/')
+                : Directory('/'),
             fsType: FilesystemType.file,
             pickText: '選擇',
             folderIconColor: Colors.indigo,
@@ -186,7 +188,9 @@ class _LibraryPageState extends State<LibraryPage> {
       String? selectedDirectory = await FilesystemPicker.open(
         title: '選擇音樂資料夾',
         context: context,
-        rootDirectory: Directory('/storage/emulated/0/'),
+        rootDirectory: Platform.isAndroid 
+            ? Directory('/storage/emulated/0/')
+            : Directory('/'),
         fsType: FilesystemType.folder,
         pickText: '選擇這個資料夾',
         folderIconColor: Colors.indigo,
@@ -261,9 +265,12 @@ class _LibraryPageState extends State<LibraryPage> {
         );
       }
 
-      final newSongs = await MusicImportService.processMusicFiles(musicFiles);
-      final stats = await MusicImportService.getImportStats(musicFiles);
+      // Process music files - this already handles duplicate detection
+      final result = await MusicImportService.processMusicFiles(musicFiles);
+      final newSongs = result['songs'] as List<Song>;
+      final stats = result['stats'] as Map<String, int>;
       
+      // Only add the songs that weren't duplicates
       if (newSongs.isNotEmpty) {
         await MusicStorageService.addSongs(newSongs);
         if (mounted) {

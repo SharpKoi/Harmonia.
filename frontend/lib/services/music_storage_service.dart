@@ -7,18 +7,7 @@ final logger = Logger();
 class MusicStorageService {
   static const String _songsBox = 'songs';
   
-  // 儲存歌曲列表到本地（覆蓋全部）
-  static Future<void> saveSongs(List<Song> songs) async {
-    try {
-      final box = Hive.box<Song>(_songsBox);
-      await box.clear();
-      await box.addAll(songs);
-      logger.i('Successfully saved [32m${songs.length}[0m songs to local storage');
-    } catch (e) {
-      logger.e('Error saving songs to local storage: $e');
-      rethrow;
-    }
-  }
+
   
   // 從本地載入歌曲列表
   static Future<List<Song>> loadSongs() async {
@@ -45,17 +34,7 @@ class MusicStorageService {
     }
   }
   
-  // 清除所有歌曲資料
-  static Future<void> clearSongs() async {
-    try {
-      final box = Hive.box<Song>(_songsBox);
-      await box.clear();
-      logger.i('Successfully cleared all songs from local storage');
-    } catch (e) {
-      logger.e('Error clearing songs from local storage: $e');
-      rethrow;
-    }
-  }
+
   
   // 檢查歌曲是否已存在（基於檔案路徑）
   static Future<bool> isSongExists(String filePath) async {

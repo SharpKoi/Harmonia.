@@ -10,26 +10,34 @@ class MusicImportService {
   /// 檢查並請求必要的權限
   static Future<bool> requestPermissions() async {
     try {
-      // 檢查存儲權限
-      var storageStatus = await Permission.storage.status;
-      var manageExternalStorageStatus = await Permission.manageExternalStorage.status;
-      
-      logger.i('Storage permission status: $storageStatus');
-      logger.i('Manage external storage permission status: $manageExternalStorageStatus');
-      
-      // 如果沒有權限，請求權限
-      if (!storageStatus.isGranted) {
-        storageStatus = await Permission.storage.request();
-        logger.i('Requested storage permission, result: $storageStatus');
+      if (Platform.isAndroid) {
+        // Android 權限處理
+        var storageStatus = await Permission.storage.status;
+        var manageExternalStorageStatus = await Permission.manageExternalStorage.status;
+        
+        logger.i('Storage permission status: $storageStatus');
+        logger.i('Manage external storage permission status: $manageExternalStorageStatus');
+        
+        // 如果沒有權限，請求權限
+        if (!storageStatus.isGranted) {
+          storageStatus = await Permission.storage.request();
+          logger.i('Requested storage permission, result: $storageStatus');
+        }
+        
+        // 對於Android 11+，還需要請求管理外部存儲權限
+        if (!manageExternalStorageStatus.isGranted) {
+          manageExternalStorageStatus = await Permission.manageExternalStorage.request();
+          logger.i('Requested manage external storage permission, result: $manageExternalStorageStatus');
+        }
+        
+        return storageStatus.isGranted || manageExternalStorageStatus.isGranted;
+      } else if (Platform.isIOS) {
+        // iOS 權限處理 - 主要使用文件選擇器，不需要特殊權限
+        logger.i('iOS platform detected - using file picker approach');
+        return true;
       }
       
-      // 對於Android 11+，還需要請求管理外部存儲權限
-      if (!manageExternalStorageStatus.isGranted) {
-        manageExternalStorageStatus = await Permission.manageExternalStorage.request();
-        logger.i('Requested manage external storage permission, result: $manageExternalStorageStatus');
-      }
-      
-      return storageStatus.isGranted || manageExternalStorageStatus.isGranted;
+      return false;
     } catch (e) {
       logger.e('Error requesting permissions: $e');
       return false;
@@ -89,8 +97,11 @@ class MusicImportService {
     }
   }
 
-  static Future<List<Song>> processMusicFiles(List<File> musicFiles) async {
+  static Future<Map<String, dynamic>> processMusicFiles(List<File> musicFiles) async {
     final List<Song> newSongs = [];
+    int duplicateCount = 0;
+    
+    logger.i('Processing ${musicFiles.length} music files for duplicates...');
     
     for (var file in musicFiles) {
       final filePath = file.path;
@@ -99,6 +110,7 @@ class MusicImportService {
       bool isDuplicate = await MusicStorageService.isSongExists(filePath);
       
       if (isDuplicate) {
+        duplicateCount++;
         continue;
       }
       
@@ -113,27 +125,13 @@ class MusicImportService {
       ));
     }
     
-    return newSongs;
-  }
-
-  static Future<Map<String, int>> getImportStats(List<File> musicFiles) async {
-    int addedCount = 0;
-    int duplicateCount = 0;
-    
-    for (var file in musicFiles) {
-      final filePath = file.path;
-      bool isDuplicate = await MusicStorageService.isSongExists(filePath);
-      
-      if (isDuplicate) {
-        duplicateCount++;
-      } else {
-        addedCount++;
-      }
-    }
-    
+    logger.i('Processed ${musicFiles.length} files: ${newSongs.length} new, $duplicateCount duplicates');
     return {
-      'added': addedCount,
-      'duplicates': duplicateCount,
+      'songs': newSongs,
+      'stats': {
+        'added': newSongs.length,
+        'duplicates': duplicateCount,
+      }
     };
   }
 } 
