@@ -22,13 +22,14 @@ class SongAdapter extends TypeAdapter<Song> {
       (fields[2] as List).cast<String>(),
       filePath: fields[3] as String?,
       fileSize: fields[4] as int?,
+      lyrics: fields[5] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Song obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(6)
       ..writeByte(0)
       ..write(obj.title)
       ..writeByte(1)
@@ -38,7 +39,9 @@ class SongAdapter extends TypeAdapter<Song> {
       ..writeByte(3)
       ..write(obj.filePath)
       ..writeByte(4)
-      ..write(obj.fileSize);
+      ..write(obj.fileSize)
+      ..writeByte(5)
+      ..write(obj.lyrics);
   }
 
   @override

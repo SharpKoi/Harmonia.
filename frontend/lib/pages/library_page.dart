@@ -550,7 +550,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                     decoration: InputDecoration(
                                       hintText: 'Search',
                                       hintStyle: const TextStyle(color: Color.fromARGB(120, 0, 0, 0)),
-                                      prefixIcon: const Icon(Icons.search, size: 16),
+                                      prefixIcon: const Icon(Icons.search, size: 20),
                                       filled: true,
                                       fillColor: isSearchFocused ? const Color.fromARGB(0, 220, 221, 223) : const Color.fromARGB(255, 214, 217, 223),
                                       border: OutlineInputBorder(

@@ -131,7 +131,7 @@ class _SongTileState extends State<SongTile> {
                   children: [
                     IconButton(
                       onPressed: _toggleQueue,
-                      icon: Icon(_isInQueue ? LucideIcons.check : LucideIcons.listPlus),
+                      icon: Icon(_isInQueue ? LucideIcons.check : LucideIcons.listPlus, size: 16),
                       tooltip: _isInQueue ? 'Remove from queue' : 'Add to queue',
                     ),
                     IconButton(
