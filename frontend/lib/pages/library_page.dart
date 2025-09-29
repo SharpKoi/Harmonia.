@@ -4,6 +4,9 @@ import 'package:filesystem_picker/filesystem_picker.dart';
 import 'package:logger/logger.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 
 import '../models/song.dart';
 import '../models/tag.dart';
@@ -84,7 +87,7 @@ class _LibraryPageState extends State<LibraryPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('需要存儲權限才能訪問音樂文件，請在設置中授予權限'),
+              content: Text('Storage permission is required to access music files, please grant permission in settings.'),
               backgroundColor: Colors.red,
               duration: Duration(seconds: 5),
             ),
@@ -93,15 +96,21 @@ class _LibraryPageState extends State<LibraryPage> {
         return;
       }
 
+      // On iOS, skip the dialog and go straight to importing files via Files app
+      if (Platform.isIOS) {
+        await _importMusicFiles();
+        return;
+      }
+
       final choice = await showDialog<String>(
         context: context,
         builder: (BuildContext context) => AlertDialog(
-          title: const Text('選擇匯入方式'),
-          content: const Text('你想要匯入整個資料夾還是選擇個別檔案？'),
+          title: const Text('How do you want to import music?'),
+          content: const Text('Import music from a folder or individual files?'),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.of(context).pop('folder'), child: const Text('匯入整個資料夾')),
-            TextButton(onPressed: () => Navigator.of(context).pop('files'), child: const Text('選擇個別檔案')),
-            TextButton(onPressed: () => Navigator.of(context).pop('cancel'), child: const Text('取消')),
+            TextButton(onPressed: () => Navigator.of(context).pop('folder'), child: const Text('Import from a folder')),
+            TextButton(onPressed: () => Navigator.of(context).pop('files'), child: const Text('Import by files')),
+            TextButton(onPressed: () => Navigator.of(context).pop('cancel'), child: const Text('Cancel')),
           ],
         ),
       );
@@ -116,7 +125,7 @@ class _LibraryPageState extends State<LibraryPage> {
       logger.e('Import error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('匯入失敗: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Import failed: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -127,49 +136,87 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _importMusicFiles() async {
     try {
       List<File> files = [];
-      bool keepSelecting = true;
-      while (keepSelecting && mounted) {
-        if (mounted) {
-          String? path = await FilesystemPicker.open(
-            title: '選擇音樂檔案',
-            context: context,
-            rootDirectory: Platform.isAndroid 
-                ? Directory('/storage/emulated/0/')
-                : Directory('/'),
-            fsType: FilesystemType.file,
-            pickText: '選擇',
-            folderIconColor: Colors.indigo,
-            allowedExtensions: ['.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg'],
-            fileTileSelectMode: FileTileSelectMode.wholeTile,
-          );
-          if (path != null) {
-            files.add(File(path));
-            if (mounted) {
-              keepSelecting = await showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('繼續選取？'),
-                  content: const Text('是否要繼續選取其他音樂檔案？'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('完成'),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('繼續'),
-                    ),
-                  ],
-                ),
-              ) ?? false;
+      if (Platform.isIOS) {
+        // Use Files app picker on iOS, then copy into app documents for stable paths
+        final result = await FilePicker.platform.pickFiles(
+          allowMultiple: true,
+          type: FileType.custom,
+          allowedExtensions: ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg'],
+          withData: false,
+        );
+        if (result == null || result.files.isEmpty) return;
+
+        final docsDir = await getApplicationDocumentsDirectory();
+        final importDir = Directory(p.join(docsDir.path, 'Imports'));
+        if (!await importDir.exists()) {
+          await importDir.create(recursive: true);
+        }
+
+        for (final picked in result.files) {
+          try {
+            final fileName = picked.name;
+            final destPath = p.join(importDir.path, fileName);
+            if (picked.path != null) {
+              final srcFile = File(picked.path!);
+              // Overwrite if exists to update
+              await srcFile.copy(destPath);
+              files.add(File(destPath));
+            } else if (picked.bytes != null) {
+              final destFile = File(destPath);
+              await destFile.writeAsBytes(picked.bytes!, flush: true);
+              files.add(destFile);
             }
-          } else {
-            keepSelecting = false;
+          } catch (e) {
+            logger.w('Failed to import file ${picked.name}: $e');
           }
         }
-      }
-      if (files.isNotEmpty && mounted) {
-        await _addSongsToLibrary(files);
+        if (files.isNotEmpty && mounted) {
+          await _addSongsToLibrary(files);
+        }
+      } else {
+        // Android: keep FilesystemPicker flow
+        bool keepSelecting = true;
+        while (keepSelecting && mounted) {
+          if (mounted) {
+            String? path = await FilesystemPicker.open(
+              title: '選擇音樂檔案',
+              context: context,
+              rootDirectory: Directory('/storage/emulated/0/'),
+              fsType: FilesystemType.file,
+              pickText: '選擇',
+              folderIconColor: Colors.indigo,
+              allowedExtensions: ['.mp3', '.m4a', '.wav', '.flac', '.aac', '.ogg'],
+              fileTileSelectMode: FileTileSelectMode.wholeTile,
+            );
+            if (path != null) {
+              files.add(File(path));
+              if (mounted) {
+                keepSelecting = await showDialog(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('繼續選取？'),
+                    content: const Text('是否要繼續選取其他音樂檔案？'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(false),
+                        child: const Text('完成'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(true),
+                        child: const Text('繼續'),
+                      ),
+                    ],
+                  ),
+                ) ?? false;
+              }
+            } else {
+              keepSelecting = false;
+            }
+          }
+        }
+        if (files.isNotEmpty && mounted) {
+          await _addSongsToLibrary(files);
+        }
       }
     } catch (e) {
       logger.e('File picker import error: $e');
@@ -188,9 +235,7 @@ class _LibraryPageState extends State<LibraryPage> {
       String? selectedDirectory = await FilesystemPicker.open(
         title: '選擇音樂資料夾',
         context: context,
-        rootDirectory: Platform.isAndroid 
-            ? Directory('/storage/emulated/0/')
-            : Directory('/'),
+        rootDirectory: Directory('/storage/emulated/0/'),
         fsType: FilesystemType.folder,
         pickText: '選擇這個資料夾',
         folderIconColor: Colors.indigo,
@@ -258,7 +303,7 @@ class _LibraryPageState extends State<LibraryPage> {
               children: [
                 CircularProgressIndicator(),
                 SizedBox(width: 20),
-                Text('正在處理音樂檔案...'),
+                Text('Processing music files...'),
               ],
             ),
           ),
@@ -544,7 +589,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                     isSearchFocused = hasFocus;
                                   });
                                 },
-                                child: Container(
+                                child: SizedBox(
                                   height: 48,
                                   child: TextField(
                                     decoration: InputDecoration(

@@ -51,7 +51,7 @@ class MusicImportService {
     bool hasPermission = await requestPermissions();
     if (!hasPermission) {
       logger.w('No storage permission granted');
-      throw Exception('需要存儲權限才能訪問音樂文件');
+      throw Exception('Storage permission is required to access music files.');
     }
     
     await _findMusicFilesRecursive(dir, musicFiles);
@@ -115,7 +115,8 @@ class MusicImportService {
       }
       
       final fileName = file.path.split('/').last;
-      final nameWithoutExtension = fileName.split('.').first;
+      final dotIndex = fileName.lastIndexOf('.');
+      final nameWithoutExtension = dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName;
       newSongs.add(Song(
         nameWithoutExtension, 
         'Unknown Artist', 
