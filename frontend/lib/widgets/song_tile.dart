@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:provider/provider.dart';
+
 import '../models/song.dart';
-import '../models/tag.dart';
 import '../services/music_player_service.dart';
+import '../utils/utils.dart';
+
 
 class SongTile extends StatefulWidget {
   final Song song;
@@ -65,19 +66,6 @@ class _SongTileState extends State<SongTile> {
     }
   }
 
-  Color _getTagColor(BuildContext context, String tagName) {
-    final tagMap = Provider.of<Map<String, Tag>>(context, listen: false);
-    return Color(tagMap[tagName]?.color ?? Colors.indigo.shade100.toARGB32());
-  }
-
-  Color _getTagTextColor(Color backgroundColor) {
-    // Calculate luminance to determine if color is light or dark
-    final luminance = backgroundColor.computeLuminance();
-    // If luminance > 0.5, the color is light, use black text
-    // If luminance <= 0.5, the color is dark, use white text
-    return luminance > 0.5 ? Colors.black : Colors.white;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -114,35 +102,37 @@ class _SongTileState extends State<SongTile> {
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: widget.song.tags.map((tag) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         margin: const EdgeInsets.only(right: 6),
                         decoration: BoxDecoration(
-                          color: _getTagColor(context, tag),
+                          color: getTagColor(context, tag),
+                          border: Border.all(color: Colors.black, width: 1.5),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Text(tag, style: TextStyle(fontSize: 10, color: _getTagTextColor(_getTagColor(context, tag)))),
+                        child: Text(tag, style: TextStyle(fontSize: 10, color: getTagTextColor(getTagColor(context, tag)))),
                       )).toList(),
                     ),
                     // TODO: overflow tags fade-out effect
                   ),
                 ),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
                       onPressed: _toggleQueue,
-                      icon: Icon(_isInQueue ? LucideIcons.check : LucideIcons.listPlus, size: 16),
+                      icon: Icon(_isInQueue ? LucideIcons.check : LucideIcons.listPlus, size: 20),
                       tooltip: _isInQueue ? 'Remove from queue' : 'Add to queue',
                     ),
                     IconButton(
                       onPressed: widget.onEdit,
-                      icon: const Icon(LucideIcons.edit2),
-                      tooltip: '編輯音樂',
+                      icon: const Icon(LucideIcons.edit2, size: 20),
+                      tooltip: 'edit',
                     ),
                     IconButton(
                       onPressed: widget.onRemove,
-                      icon: const Icon(LucideIcons.trash, color: Color.from(alpha: 1, red: 0.9, green: 0, blue: 0)),
-                      tooltip: '移除音樂',
+                      icon: const Icon(LucideIcons.trash, color: Color.from(alpha: 1, red: 0.9, green: 0, blue: 0), size: 20),
+                      tooltip: 'remove',
                     ),
                   ],
                 )

@@ -1,24 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
 import '../models/tag.dart';
-import '../services/tag_storage_service.dart';
+import 'package:provider/provider.dart';
+import '../services/tag_store.dart';
 
 final logger = Logger();
 
 class TagFilterDialog extends StatefulWidget {
-  final Map<String, Tag> tagMap;
   final Set<String> selectedTags;
   final Function(Set<String>) onTagsSelected;
-  final Function() onTagsUpdated;
-  final Function(String) onTagDeleted;
 
   const TagFilterDialog({
     super.key,
-    required this.tagMap,
     required this.selectedTags,
     required this.onTagsSelected,
-    required this.onTagsUpdated,
-    required this.onTagDeleted,
   });
 
   @override
@@ -67,10 +62,7 @@ class _TagFilterDialogState extends State<TagFilterDialog> {
 
     if (confirmed == true) {
       try {
-        await TagStorageService.removeTag(tag.name);
-        
-        // Notify parent to handle song updates
-        widget.onTagDeleted(tag.name);
+        await context.read<TagStore>().remove(tag.name);
         
         // Update local state
         setState(() {
@@ -105,6 +97,7 @@ class _TagFilterDialogState extends State<TagFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final tagMap = context.select<TagStore, Map<String, Tag>>((s) => s.tagMap);
     return AlertDialog(
       title: Row(
         children: [
@@ -147,9 +140,9 @@ class _TagFilterDialogState extends State<TagFilterDialog> {
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,
                 ),
-                itemCount: widget.tagMap.length,
+                itemCount: tagMap.length,
                 itemBuilder: (context, index) {
-                  final tag = widget.tagMap.values.elementAt(index);
+                  final tag = tagMap.values.elementAt(index);
                   final isSelected = tempSelectedTags.contains(tag.name);
                   
                   return GestureDetector(

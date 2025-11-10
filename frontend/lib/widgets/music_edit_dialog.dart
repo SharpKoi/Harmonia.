@@ -3,19 +3,18 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../models/song.dart';
 import '../models/tag.dart';
+import 'package:provider/provider.dart';
+import '../services/tag_store.dart';
 import '../widgets/tag_management_dialog.dart';
+import '../utils/utils.dart';
 
 class MusicEditDialog extends StatefulWidget {
   final Song song;
-  final Map<String, Tag> tagMap;
   final Function(Song) onSongUpdated;
-  final Function() onTagsUpdated;
 
   const MusicEditDialog({
     required this.song,
-    required this.tagMap,
     required this.onSongUpdated,
-    required this.onTagsUpdated,
     super.key,
   });
 
@@ -35,7 +34,7 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
     _titleController = TextEditingController(text: widget.song.title);
     _artistController = TextEditingController(text: widget.song.artist);
     _selectedTags = List.from(widget.song.tags);
-    _tagMap = Map.from(widget.tagMap);
+    _tagMap = {};
   }
 
   @override
@@ -59,15 +58,11 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
     showDialog(
       context: context,
       builder: (BuildContext context) => TagManagementDialog(
-        tagMap: _tagMap,
         selectedTags: _selectedTags,
         onTagsSelected: (List<String> selectedTags) {
           setState(() {
             _selectedTags = selectedTags;
           });
-        },
-        onTagsUpdated: () {
-          widget.onTagsUpdated();
         },
       ),
     );
@@ -75,6 +70,7 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
 
   @override
   Widget build(BuildContext context) {
+    _tagMap = context.select<TagStore, Map<String, Tag>>((s) => s.tagMap);
     return AlertDialog(
       title: const Text('✍️ Edit Music', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       content: SingleChildScrollView(
@@ -120,6 +116,7 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: tag != null ? Color(tag.color) : Colors.grey,
+                      border: Border.all(color: Colors.black, width: 1.5),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -127,18 +124,18 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
                       children: [
                         Text(
                           tagName,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: tag != null? getTagTextColor(Color(tag.color)) : Colors.white,
                             fontSize: 12,
                           ),
                         ),
                         const SizedBox(width: 4),
                         GestureDetector(
                           onTap: () => _removeTag(tagName),
-                          child: const Icon(
+                          child: Icon(
                             LucideIcons.x,
                             size: 14,
-                            color: Colors.white,
+                            color: tag != null? getTagTextColor(Color(tag.color)) : Colors.white,
                           ),
                         ),
                       ],

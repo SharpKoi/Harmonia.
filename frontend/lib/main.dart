@@ -4,6 +4,8 @@ import 'models/song.dart';
 import 'models/tag.dart';
 import 'pages/library_page.dart';
 import 'services/music_player_service.dart';
+import 'package:provider/provider.dart';
+import 'services/tag_store.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +18,12 @@ void main() async {
   // Initialize music player service
   await MusicPlayerService().initialize();
   
-  runApp(const HarmoniaApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => TagStore()..load(),
+      child: const HarmoniaApp(),
+    ),
+  );
 }
 
 class HarmoniaApp extends StatelessWidget {

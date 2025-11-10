@@ -2,20 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../models/tag.dart';
-import '../services/tag_storage_service.dart';
+import 'package:provider/provider.dart';
+import '../services/tag_store.dart';
 
 class TagManagementDialog extends StatefulWidget {
-  final Map<String, Tag> tagMap;
   final List<String> selectedTags;
   final Function(List<String>) onTagsSelected;
-  final Function() onTagsUpdated;
 
   const TagManagementDialog({
     super.key,
-    required this.tagMap,
     required this.selectedTags,
     required this.onTagsSelected,
-    required this.onTagsUpdated,
   });
 
   @override
@@ -32,7 +29,8 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
   @override
   void initState() {
     super.initState();
-    _tagMap = Map.from(widget.tagMap);
+    // Initialize from store once; live updates will come via Selector in build
+    _tagMap = {};
     _selectedTags = List.from(widget.selectedTags);
   }
 
@@ -60,16 +58,14 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
 
     try {
       final newTag = Tag(name: tagName, color: _selectedColor.toARGB32());
-      await TagStorageService.addTag(newTag);
-      
+      await context.read<TagStore>().add(newTag);
+
       setState(() {
-        _tagMap[tagName] = newTag;
         _selectedTags.add(tagName);
       });
-      
+
       _newTagController.clear();
-      widget.onTagsUpdated();
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -113,15 +109,12 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
 
     if (confirmed == true) {
       try {
-        await TagStorageService.removeTag(tag.name);
-        
+        await context.read<TagStore>().remove(tag.name);
+
         // Update dialog state
         setDialogState(() {
-          _tagMap.remove(tag.name);
           _selectedTags.remove(tag.name);
         });
-        
-        widget.onTagsUpdated();
         
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -146,6 +139,9 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final tagMapFromStore = context.select<TagStore, Map<String, Tag>>((s) => s.tagMap);
+    _tagMap = tagMapFromStore;
+
     return AlertDialog(
       title: Row(
         children: [
