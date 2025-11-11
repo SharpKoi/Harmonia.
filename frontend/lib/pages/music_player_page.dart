@@ -5,6 +5,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../models/song.dart';
 import '../services/music_player_service.dart';
+import '../widgets/play_queue_dialog.dart';
 
 class MusicPlayerPage extends StatefulWidget {
   final Song song;
@@ -181,14 +182,36 @@ class _MusicPlayerPageState extends State<MusicPlayerPage> {
                 ),
                 // 播放佇列提示
                 const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Play Queue',
-                    style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12),
+                GestureDetector(
+                  onTap: () {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (context) => DraggableScrollableSheet(
+                        initialChildSize: 0.7,
+                        minChildSize: 0.5,
+                        maxChildSize: 0.95,
+                        expand: false,
+                        builder: (context, scrollController) => PlayQueueDialog(
+                          scrollController: scrollController,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          'Play Queue',
+                          style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12),
+                        ),
+                      ),
+                      const Icon(Icons.keyboard_arrow_down, color: Colors.white54, size: 24),
+                    ],
                   ),
                 ),
-                const Icon(Icons.keyboard_arrow_down, color: Colors.white54, size: 24),
                 const SizedBox(height: 10,)
               ],
             ),
