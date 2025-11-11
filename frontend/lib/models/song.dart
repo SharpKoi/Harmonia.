@@ -14,7 +14,7 @@ class Song {
   final List<String> tags;
 
   @HiveField(3)
-  final String? filePath;
+  final String? fileName;
 
   @HiveField(4)
   final int? fileSize;
@@ -22,7 +22,7 @@ class Song {
   @HiveField(5)
   final String? lyrics;
 
-  Song(this.title, this.artist, this.tags, {this.filePath, this.fileSize, this.lyrics});
+  Song(this.title, this.artist, this.tags, {this.fileName, this.fileSize, this.lyrics});
 
   // 從 JSON 創建 Song 物件
   factory Song.fromJson(Map<String, dynamic> json) {
@@ -30,7 +30,7 @@ class Song {
       json['title'] as String,
       json['artist'] as String,
       List<String>.from(json['tags']),
-      filePath: json['filePath'] as String?,
+      fileName: json['fileName'] as String?,
       fileSize: json['fileSize'] as int?,
       lyrics: json['lyrics'] as String?,
     );
@@ -42,7 +42,7 @@ class Song {
       'title': title,
       'artist': artist,
       'tags': tags,
-      'filePath': filePath,
+      'fileName': fileName,
       'fileSize': fileSize,
       'lyrics': lyrics,
     };
@@ -53,7 +53,7 @@ class Song {
     String? title,
     String? artist,
     List<String>? tags,
-    String? filePath,
+    String? fileName,
     int? fileSize,
     String? lyrics,
   }) {
@@ -61,7 +61,7 @@ class Song {
       title ?? this.title,
       artist ?? this.artist,
       tags ?? this.tags,
-      filePath: filePath ?? this.filePath,
+      fileName: fileName ?? this.fileName,
       fileSize: fileSize ?? this.fileSize,
       lyrics: lyrics ?? this.lyrics,
     );

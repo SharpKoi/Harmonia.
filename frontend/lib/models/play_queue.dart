@@ -40,8 +40,8 @@ class PlayQueue {
     }
   }
 
-  void removeSongByPath(String filePath) {
-    final index = _songs.indexWhere((song) => song.filePath == filePath);
+  void removeSongByName(String fileName) {
+    final index = _songs.indexWhere((song) => song.fileName == fileName);
     if (index != -1) {
       removeSong(index);
     }
@@ -71,14 +71,14 @@ class PlayQueue {
   }
 
   void jumpToSong(Song song) {
-    final index = _songs.indexWhere((s) => s.filePath == song.filePath);
+    final index = _songs.indexWhere((s) => s.fileName == song.fileName);
     if (index != -1) {
       _currentIndex = index;
     }
   }
 
   bool contains(Song song) {
-    return _songs.any((s) => s.filePath == song.filePath);
+    return _songs.any((s) => s.fileName == song.fileName);
   }
 
   void shuffle() {

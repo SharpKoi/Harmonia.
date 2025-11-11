@@ -20,7 +20,7 @@ class SongAdapter extends TypeAdapter<Song> {
       fields[0] as String,
       fields[1] as String,
       (fields[2] as List).cast<String>(),
-      filePath: fields[3] as String?,
+      fileName: fields[3] as String?,
       fileSize: fields[4] as int?,
       lyrics: fields[5] as String?,
     );
@@ -37,7 +37,7 @@ class SongAdapter extends TypeAdapter<Song> {
       ..writeByte(2)
       ..write(obj.tags)
       ..writeByte(3)
-      ..write(obj.filePath)
+      ..write(obj.fileName)
       ..writeByte(4)
       ..write(obj.fileSize)
       ..writeByte(5)

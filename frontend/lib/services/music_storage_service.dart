@@ -7,9 +7,6 @@ final logger = Logger();
 class MusicStorageService {
   static const String _songsBox = 'songs';
   
-
-  
-  // 從本地載入歌曲列表
   static Future<List<Song>> loadSongs() async {
     try {
       final box = Hive.box<Song>(_songsBox);
@@ -22,7 +19,6 @@ class MusicStorageService {
     }
   }
   
-  // 添加新歌曲到本地儲存
   static Future<void> addSongs(List<Song> newSongs) async {
     try {
       final box = Hive.box<Song>(_songsBox);
@@ -34,33 +30,29 @@ class MusicStorageService {
     }
   }
   
-
-  
-  // 檢查歌曲是否已存在（基於檔案路徑）
-  static Future<bool> isSongExists(String filePath) async {
+  static Future<bool> isSongExists(String fileName) async {
     try {
       final box = Hive.box<Song>(_songsBox);
-      return box.values.any((song) => song.filePath == filePath);
+      return box.values.any((song) => song.fileName == fileName);
     } catch (e) {
       logger.e('Error checking if song exists: $e');
       return false;
     }
   }
   
-  // 移除單首歌曲
-  static Future<bool> removeSong(String filePath) async {
+  static Future<bool> removeSong(String fileName) async {
     try {
       final box = Hive.box<Song>(_songsBox);
       final key = box.keys.firstWhere(
-        (k) => box.get(k)?.filePath == filePath,
+        (k) => box.get(k)?.fileName == fileName,
         orElse: () => null,
       );
       if (key != null) {
         await box.delete(key);
-        logger.i('Successfully removed song with file path: $filePath');
+        logger.i('Successfully removed song with file path: $fileName');
         return true;
       } else {
-        logger.w('Song not found for removal: $filePath');
+        logger.w('Song not found for removal: $fileName');
         return false;
       }
     } catch (e) {
@@ -69,12 +61,11 @@ class MusicStorageService {
     }
   }
   
-  // 更新歌曲資訊
   static Future<bool> updateSong(Song updatedSong) async {
     try {
       final box = Hive.box<Song>(_songsBox);
       final key = box.keys.firstWhere(
-        (k) => box.get(k)?.filePath == updatedSong.filePath,
+        (k) => box.get(k)?.fileName == updatedSong.fileName,
         orElse: () => null,
       );
       if (key != null) {
@@ -82,7 +73,7 @@ class MusicStorageService {
         logger.i('Successfully updated song: ${updatedSong.title}');
         return true;
       } else {
-        logger.w('Song not found for update: ${updatedSong.filePath}');
+        logger.w('Song not found for update: ${updatedSong.fileName}');
         return false;
       }
     } catch (e) {

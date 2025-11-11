@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:harmonia/utils/utils.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:filesystem_picker/filesystem_picker.dart';
 import 'package:logger/logger.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/song.dart';
@@ -14,7 +14,7 @@ import '../widgets/song_tile.dart';
 import '../widgets/tag_filter_dialog.dart';
 import '../services/music_import_service.dart';
 import '../services/music_storage_service.dart';
-import '../services/tag_storage_service.dart';
+import '../services/tag_store.dart';
 import '../widgets/music_edit_dialog.dart';
 import '../widgets/music_control_pane.dart';
 
@@ -45,9 +45,9 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Future<void> _loadTagsFromStorage() async {
     try {
-      final tags = await TagStorageService.loadTags();
+      await context.read<TagStore>().load();
       setState(() {
-        tagMap = {for (var tag in tags) tag.name: tag};
+        tagMap = context.read<TagStore>().tagMap;
       });
     } catch (e) {
       logger.e('Error loading tags from storage: $e');
@@ -72,7 +72,7 @@ class _LibraryPageState extends State<LibraryPage> {
       if (mounted) {
         setState(() => isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('載入音樂資料失敗: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Failed to load music data: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -135,7 +135,7 @@ class _LibraryPageState extends State<LibraryPage> {
   /// Continues prompting until user chooses to finish or cancels.
   Future<void> _importMusicFiles() async {
     try {
-      List<File> files = [];
+      List<File> imports = [];
       if (Platform.isIOS) {
         // Use Files app picker on iOS, then copy into app documents for stable paths
         final result = await FilePicker.platform.pickFiles(
@@ -146,64 +146,61 @@ class _LibraryPageState extends State<LibraryPage> {
         );
         if (result == null || result.files.isEmpty) return;
 
-        final docsDir = await getApplicationDocumentsDirectory();
-        final importDir = Directory(p.join(docsDir.path, 'Imports'));
-        if (!await importDir.exists()) {
-          await importDir.create(recursive: true);
+        final importsDir = await getMusicImportsDir();
+        if (!await importsDir.exists()) {
+          await importsDir.create(recursive: true);
         }
 
         for (final picked in result.files) {
           try {
             final fileName = picked.name;
-            final destPath = p.join(importDir.path, fileName);
+            final destPath = p.join(importsDir.path, fileName);
             if (picked.path != null) {
               final srcFile = File(picked.path!);
-              // Overwrite if exists to update
-              await srcFile.copy(destPath);
-              files.add(File(destPath));
+              await srcFile.copy(destPath);  // Overwrite if exists
+              imports.add(File(destPath));
             } else if (picked.bytes != null) {
               final destFile = File(destPath);
               await destFile.writeAsBytes(picked.bytes!, flush: true);
-              files.add(destFile);
+              imports.add(destFile);
             }
           } catch (e) {
             logger.w('Failed to import file ${picked.name}: $e');
           }
         }
-        if (files.isNotEmpty && mounted) {
-          await _addSongsToLibrary(files);
+        if (imports.isNotEmpty && mounted) {
+          await _addSongsToLibrary(imports);
         }
       } else {
-        // Android: keep FilesystemPicker flow
         bool keepSelecting = true;
         while (keepSelecting && mounted) {
           if (mounted) {
             String? path = await FilesystemPicker.open(
-              title: '選擇音樂檔案',
+              title: 'Select music files',
               context: context,
               rootDirectory: Directory('/storage/emulated/0/'),
               fsType: FilesystemType.file,
-              pickText: '選擇',
+              pickText: 'Select',
               folderIconColor: Colors.indigo,
               allowedExtensions: ['.mp3', '.m4a', '.wav', '.flac', '.aac', '.ogg'],
               fileTileSelectMode: FileTileSelectMode.wholeTile,
             );
             if (path != null) {
-              files.add(File(path));
+              imports.add(File(path));
               if (mounted) {
                 keepSelecting = await showDialog(
                   context: context,
                   builder: (context) => AlertDialog(
-                    title: const Text('繼續選取？'),
-                    content: const Text('是否要繼續選取其他音樂檔案？'),
+                    title: const Text('Continue selecting?'),
+                    content: const Text('Do you want to continue selecting other music files?'),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text('完成'),
+                        child: const Text('Finish'),
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(true),
-                        child: const Text('繼續'),
+                        child: const Text('Continue'),
                       ),
                     ],
                   ),
@@ -214,15 +211,15 @@ class _LibraryPageState extends State<LibraryPage> {
             }
           }
         }
-        if (files.isNotEmpty && mounted) {
-          await _addSongsToLibrary(files);
+        if (imports.isNotEmpty && mounted) {
+          await _addSongsToLibrary(imports);
         }
       }
     } catch (e) {
       logger.e('File picker import error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('匯入失敗: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Import failed: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -233,11 +230,11 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _importMusicFolder() async {
     try {
       String? selectedDirectory = await FilesystemPicker.open(
-        title: '選擇音樂資料夾',
+        title: 'Select music folder',
         context: context,
         rootDirectory: Directory('/storage/emulated/0/'),
         fsType: FilesystemType.folder,
-        pickText: '選擇這個資料夾',
+        pickText: 'Select this folder',
         folderIconColor: Colors.indigo,
       );
       if (selectedDirectory == null) return;
@@ -246,7 +243,7 @@ class _LibraryPageState extends State<LibraryPage> {
       if (!await directory.exists()) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('選擇的資料夾不存在'), backgroundColor: Colors.red),
+            const SnackBar(content: Text('Selected folder does not exist'), backgroundColor: Colors.red),
           );
         }
         return;
@@ -261,7 +258,7 @@ class _LibraryPageState extends State<LibraryPage> {
               children: [
                 CircularProgressIndicator(),
                 SizedBox(width: 20),
-                Text('正在掃描音樂檔案...'),
+                Text('Scanning music files...'),
               ],
             ),
           ),
@@ -273,7 +270,7 @@ class _LibraryPageState extends State<LibraryPage> {
         Navigator.of(context).pop();
         if (musicFiles.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('在選擇的資料夾中沒有找到音樂檔案'), backgroundColor: Colors.orange),
+            const SnackBar(content: Text('No music files found in the selected folder'), backgroundColor: Colors.orange),
           );
           return;
         }
@@ -284,7 +281,7 @@ class _LibraryPageState extends State<LibraryPage> {
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('匯入失敗: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Import failed: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -325,9 +322,9 @@ class _LibraryPageState extends State<LibraryPage> {
       
       if (mounted) {
         Navigator.of(context).pop();
-        String message = '成功匯入 ${stats['added']} 首音樂';
+        String message = 'Successfully imported ${stats['added']} songs';
         if (stats['duplicates']! > 0) {
-          message += '，跳過 ${stats['duplicates']} 首重複檔案';
+          message += ', skipped ${stats['duplicates']} duplicate files';
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -341,7 +338,7 @@ class _LibraryPageState extends State<LibraryPage> {
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('處理音樂檔案失敗: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Failed to process music files: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -355,12 +352,11 @@ class _LibraryPageState extends State<LibraryPage> {
         context: context,
         builder: (BuildContext context) => MusicEditDialog(
           song: song,
-          tagMap: tagMap,
           onSongUpdated: (Song updatedSong) async {
             final success = await MusicStorageService.updateSong(updatedSong);
             if (success && mounted) {
               setState(() {
-                final index = songs.indexWhere((s) => s.filePath == song.filePath);
+                final index = songs.indexWhere((s) => s.fileName == song.fileName);
                 if (index != -1) {
                   songs[index] = updatedSong;
                 }
@@ -380,9 +376,6 @@ class _LibraryPageState extends State<LibraryPage> {
               );
             }
           },
-          onTagsUpdated: () {
-            _loadTagsFromStorage();
-          },
         ),
       );
     } catch (e) {
@@ -400,7 +393,7 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _removeSong(Song song) async {
     try {
       // 檢查 filePath 是否存在
-      if (song.filePath == null) {
+      if (song.fileName == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -432,10 +425,10 @@ class _LibraryPageState extends State<LibraryPage> {
       );
 
       if (confirmed == true && mounted) {
-        final success = await MusicStorageService.removeSong(song.filePath!);
+        final success = await MusicStorageService.removeSong(song.fileName!);
         if (success && mounted) {
           setState(() {
-            songs.removeWhere((s) => s.filePath == song.filePath);
+            songs.removeWhere((s) => s.fileName == song.fileName);
           });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -462,58 +455,18 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
 
-  Future<void> _handleTagDeleted(String tagName) async {
-    try {
-      // Remove tag from all songs
-      for (int i = 0; i < songs.length; i++) {
-        if (songs[i].tags.contains(tagName)) {
-          final updatedTags = List<String>.from(songs[i].tags);
-          updatedTags.remove(tagName);
-          final updatedSong = songs[i].copyWith(tags: updatedTags);
-          await MusicStorageService.updateSong(updatedSong);
-          songs[i] = updatedSong;
-        }
-      }
-      
-      // Reload tags and update UI
-      await _loadTagsFromStorage();
-      setState(() {
-        selectedTags.remove(tagName);
-      });
-    } catch (e) {
-      logger.e('Error handling tag deletion: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error updating songs after tag deletion: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
+  
 
   void _showTagFilterDialog() {
     showDialog(
       context: context,
       builder: (BuildContext context) => TagFilterDialog(
-        key: ValueKey(tagMap.length),
-        tagMap: tagMap,
+        key: ValueKey(context.read<TagStore>().tagMap.length),
         selectedTags: selectedTags,
         onTagsSelected: (Set<String> newSelectedTags) {
           setState(() {
             selectedTags = newSelectedTags;
           });
-        },
-        onTagsUpdated: () {
-          _loadTagsFromStorage();
-        },
-        onTagDeleted: (String tagName) async {
-          await _handleTagDeleted(tagName);
-          if (mounted) {
-            Navigator.of(context).pop();
-            _showTagFilterDialog();
-          }
         },
       ),
     );
@@ -549,12 +502,12 @@ class _LibraryPageState extends State<LibraryPage> {
             IconButton(
               onPressed: _importMusic,
               icon: const Icon(LucideIcons.plus),
-              tooltip: '匯入音樂',
+              tooltip: 'Import music',
             ),
             IconButton(
               onPressed: () {},
               icon: const Icon(LucideIcons.settings),
-              tooltip: '設定',
+              tooltip: 'Settings',
             ),
           ],
         ),
@@ -565,7 +518,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   children: [
                     CircularProgressIndicator(),
                     SizedBox(height: 16),
-                    Text('正在載入音樂資料...'),
+                    Text('Loading music data...'),
                   ],
                 ),
               )

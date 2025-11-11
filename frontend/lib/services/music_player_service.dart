@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'package:harmonia/utils/utils.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:audio_session/audio_session.dart';
 import '../models/song.dart';
 import '../models/play_queue.dart';
+
+import 'package:logger/logger.dart';
+
+
+final logger = Logger();
 
 class MusicPlayerService {
   static final MusicPlayerService _instance = MusicPlayerService._internal();
@@ -120,10 +126,10 @@ class MusicPlayerService {
   }
 
   Future<void> removeFromQueue(Song song) async {
-    final wasCurrentSong = _currentLoadedSong?.filePath == song.filePath;
+    final wasCurrentSong = _currentLoadedSong?.fileName == song.fileName;
     final wasPlaying = _audioPlayer.playing;
     
-    _playQueue.removeSongByPath(song.filePath ?? '');
+    _playQueue.removeSongByName(song.fileName ?? '');
     _queueController.add(_playQueue);
     
     // If we removed the currently playing song
@@ -159,17 +165,17 @@ class MusicPlayerService {
 
     try {
       final song = _playQueue.currentSong;
-      if (song?.filePath != null) {
+      if (song?.fileName != null) {
         // Only set file path if it's a different song
-        if (_currentLoadedSong?.filePath != song!.filePath) {
-          await _audioPlayer.setFilePath(song.filePath!);
+        if (_currentLoadedSong?.fileName != song!.fileName) {
+          await _audioPlayer.setFilePath(await getMusicFilePath(song.fileName!));
           _currentLoadedSong = song;
         }
         await _audioPlayer.play();
         _currentSongController.add(song);
       }
     } catch (e) {
-      // Error playing song
+      logger.e(e);
     }
   }
 

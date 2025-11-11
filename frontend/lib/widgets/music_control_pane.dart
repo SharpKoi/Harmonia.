@@ -98,7 +98,7 @@ class _MusicControlPaneState extends State<MusicControlPane> {
             return AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               child: MusicPlayerPage(
-                key: ValueKey(song.filePath ?? ''),
+                key: ValueKey(song.fileName ?? ''),
                 song: song,
                 backgroundImage: 'assets/app_icon.png',
               ),
@@ -137,7 +137,7 @@ class _MusicControlPaneState extends State<MusicControlPane> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
+                color: Colors.black.withAlpha(30),
                 blurRadius: 4,
                 offset: const Offset(0, -2),
               ),
@@ -146,7 +146,7 @@ class _MusicControlPaneState extends State<MusicControlPane> {
           child: Column(
             children: [
               // Progress bar
-              Container(
+              SizedBox(
                 height: 4,
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
