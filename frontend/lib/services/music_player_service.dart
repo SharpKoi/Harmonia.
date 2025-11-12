@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'package:harmonia/utils/utils.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:audio_session/audio_session.dart';
 import '../models/song.dart';
 import '../models/play_queue.dart';
+import '../utils/utils.dart';
 
 import 'package:logger/logger.dart';
 
@@ -17,9 +18,13 @@ class MusicPlayerService {
 
   final AudioPlayer _audioPlayer = AudioPlayer();
   final PlayQueue _playQueue = PlayQueue();
-  
+
+  late final AudioSession _audioSession;
+  bool _isAudioSessionActive = false;
+
   // Track current song to avoid reloading same file
   Song? _currentLoadedSong;
+  String? _currentLoadedPath;
   
   // Stream controllers for state management
   final StreamController<Song?> _currentSongController = StreamController<Song?>.broadcast();
@@ -51,8 +56,8 @@ class MusicPlayerService {
 
     try {
       // Configure audio session
-      final session = await AudioSession.instance;
-      await session.configure(const AudioSessionConfiguration(
+      _audioSession = await AudioSession.instance;
+      await _audioSession.configure(const AudioSessionConfiguration(
         avAudioSessionCategory: AVAudioSessionCategory.playback,
         avAudioSessionCategoryOptions: AVAudioSessionCategoryOptions.duckOthers,
         avAudioSessionMode: AVAudioSessionMode.defaultMode,
@@ -147,6 +152,7 @@ class MusicPlayerService {
           final nextSong = _playQueue.currentSong;
           if (nextSong != null) {
             _currentLoadedSong = nextSong;
+            _currentLoadedPath = null;
             _currentSongController.add(nextSong);
           }
         }
@@ -160,16 +166,40 @@ class MusicPlayerService {
     stop();
   }
 
+  Future<void> _ensureAudioSessionActive() async {
+    if (!_isAudioSessionActive) {
+      await _audioSession.setActive(true);
+      _isAudioSessionActive = true;
+    }
+  }
+
+  Future<void> _deactivateAudioSession() async {
+    if (_isAudioSessionActive) {
+      await _audioSession.setActive(false);
+      _isAudioSessionActive = false;
+    }
+  }
+
   Future<void> play() async {
     if (_playQueue.isEmpty) return;
 
     try {
       final song = _playQueue.currentSong;
-      if (song?.fileName != null) {
+      final fileName = song?.fileName;
+      if (fileName != null) {
+        await _ensureAudioSessionActive();
         // Only set file path if it's a different song
-        if (_currentLoadedSong?.fileName != song!.fileName) {
-          await _audioPlayer.setFilePath(await getMusicFilePath(song.fileName!));
+        final filePath = await getMusicFilePath(fileName);
+        if (_currentLoadedPath != filePath) {
+          final mediaItem = MediaItem(
+            id: fileName,
+            title: song?.title ?? fileName,
+            artist: song?.artist,
+          );
+          final audioSource = AudioSource.uri(Uri.file(filePath), tag: mediaItem);
+          await _audioPlayer.setAudioSource(audioSource);
           _currentLoadedSong = song;
+          _currentLoadedPath = filePath;
         }
         await _audioPlayer.play();
         _currentSongController.add(song);
@@ -181,12 +211,15 @@ class MusicPlayerService {
 
   Future<void> pause() async {
     await _audioPlayer.pause();
+    await _deactivateAudioSession();
   }
 
   Future<void> stop() async {
     await _audioPlayer.stop();
     _currentLoadedSong = null;
+    _currentLoadedPath = null;
     _currentSongController.add(null);
+    await _deactivateAudioSession();
   }
 
   Future<void> _playNext() async {
@@ -239,6 +272,7 @@ class MusicPlayerService {
   }
 
   void dispose() {
+    unawaited(_deactivateAudioSession());
     _audioPlayer.dispose();
     _currentSongController.close();
     _isPlayingController.close();

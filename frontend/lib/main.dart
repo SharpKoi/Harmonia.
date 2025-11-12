@@ -6,6 +6,7 @@ import 'pages/library_page.dart';
 import 'services/music_player_service.dart';
 import 'package:provider/provider.dart';
 import 'services/tag_store.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,12 @@ void main() async {
   Hive.registerAdapter(SongAdapter());
   await Hive.openBox<Song>('songs');
   await Hive.openBox<Tag>('tags');
+
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'harmonia.player.channel',
+    androidNotificationChannelName: 'Harmonia Playback',
+    androidNotificationOngoing: true,
+  );
   
   // Initialize music player service
   await MusicPlayerService().initialize();
