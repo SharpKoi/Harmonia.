@@ -3,6 +3,7 @@ import 'package:logger/logger.dart';
 import '../models/tag.dart';
 import 'package:provider/provider.dart';
 import '../services/tag_store.dart';
+import '../utils/utils.dart';
 
 final logger = Logger();
 
@@ -97,6 +98,23 @@ class _TagFilterDialogState extends State<TagFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // Check if TagStore provider is available
+    try {
+      context.read<TagStore>();
+    } catch (e) {
+      logger.e('TagStore provider not found: $e');
+      return AlertDialog(
+        title: const Text('Error'),
+        content: const Text('Tag store is not available. Please restart the app.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      );
+    }
+    
     final tagMap = context.select<TagStore, Map<String, Tag>>((s) => s.tagMap);
     return AlertDialog(
       title: Row(
@@ -145,66 +163,71 @@ class _TagFilterDialogState extends State<TagFilterDialog> {
                   final tag = tagMap.values.elementAt(index);
                   final isSelected = tempSelectedTags.contains(tag.name);
                   
+                  final tagColor = getTagColor(context, tag.name);
+                  final textColor = getTagTextColor(tagColor);
+                  
                   return GestureDetector(
                     onLongPress: () {
                       setState(() {
                         isDeleteMode = !isDeleteMode;
                       });
                     },
-                    child: Stack(
+                    child: Row(
                       children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Color(tag.color).withAlpha(25),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: Color(tag.color),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
+                        Checkbox(
+                          value: isSelected,
+                          onChanged: isDeleteMode ? null : (bool? value) {
+                            setState(() {
+                              if (value == true) {
+                                tempSelectedTags.add(tag.name);
+                              } else {
+                                tempSelectedTags.remove(tag.name);
+                              }
+                            });
+                          },
+                        ),
+                        // const SizedBox(width: 2),
+                        Expanded(
+                          child: Stack(
                             children: [
-                              Checkbox(
-                                value: isSelected,
-                                onChanged: isDeleteMode ? null : (bool? value) {
-                                  setState(() {
-                                    if (value == true) {
-                                      tempSelectedTags.add(tag.name);
-                                    } else {
-                                      tempSelectedTags.remove(tag.name);
-                                    }
-                                  });
-                                },
-                              ),
-                              Expanded(
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: tagColor,
+                                  border: Border.all(color: Colors.black, width: 2),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
                                 child: Text(
                                   tag.name,
-                                  style: const TextStyle(fontSize: 14),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: textColor,
+                                  ),
                                 ),
                               ),
+                              if (isDeleteMode)
+                                Positioned(
+                                  top: 0,
+                                  right: 0,
+                                  child: GestureDetector(
+                                    onTap: () => _deleteTag(tag),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.red,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.close,
+                                        color: Colors.white,
+                                        size: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
-                        if (isDeleteMode)
-                          Positioned(
-                            top: 4,
-                            right: 4,
-                            child: GestureDetector(
-                              onTap: () => _deleteTag(tag),
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: Colors.red,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.close,
-                                  color: Colors.white,
-                                  size: 12,
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   );

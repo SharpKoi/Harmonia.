@@ -4,6 +4,7 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../models/tag.dart';
 import 'package:provider/provider.dart';
 import '../services/tag_store.dart';
+import '../utils/utils.dart';
 
 class TagManagementDialog extends StatefulWidget {
   final List<String> selectedTags;
@@ -306,69 +307,71 @@ class _TagManagementDialogState extends State<TagManagementDialog> {
                         final tag = _tagMap.values.elementAt(index);
                         final isSelected = _selectedTags.contains(tag.name);
                         
+                        final tagColor = getTagColor(context, tag.name);
+                        final textColor = getTagTextColor(tagColor);
+                        
                         return GestureDetector(
                           onLongPress: () {
                             setDialogState(() {
                               isDeleteMode = !isDeleteMode;
                             });
                           },
-                          child: Stack(
+                          child: Row(
                             children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Color(tag.color).withAlpha(25),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: Color(tag.color),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Row(
+                              Checkbox(
+                                value: isSelected,
+                                onChanged: isDeleteMode ? null : (bool? value) {
+                                  setDialogState(() {
+                                    if (value == true) {
+                                      _selectedTags.add(tag.name);
+                                    } else {
+                                      _selectedTags.remove(tag.name);
+                                    }
+                                  });
+                                },
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Stack(
                                   children: [
-                                    Checkbox(
-                                      value: isSelected,
-                                      onChanged: isDeleteMode ? null : (bool? value) {
-                                        setDialogState(() {
-                                          if (value == true) {
-                                            _selectedTags.add(tag.name);
-                                          } else {
-                                            _selectedTags.remove(tag.name);
-                                          }
-                                        });
-                                      },
-                                    ),
-                                    Expanded(
-                                      child: Center(
-                                        child: Text(
-                                          tag.name,
-                                          style: const TextStyle(fontSize: 14),
-                                          textAlign: TextAlign.center,
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: tagColor,
+                                        border: Border.all(color: Colors.black, width: 2),
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Text(
+                                        tag.name,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: textColor,
                                         ),
                                       ),
                                     ),
+                                    if (isDeleteMode)
+                                      Positioned(
+                                        top: -4,
+                                        right: -4,
+                                        child: GestureDetector(
+                                          onTap: () => _deleteTag(tag, setDialogState),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(4),
+                                            decoration: const BoxDecoration(
+                                              color: Colors.red,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.close,
+                                              color: Colors.white,
+                                              size: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
-                              if (isDeleteMode)
-                                Positioned(
-                                  top: 4,
-                                  right: 4,
-                                  child: GestureDetector(
-                                    onTap: () => _deleteTag(tag, setDialogState),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: const BoxDecoration(
-                                        color: Colors.red,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.close,
-                                        color: Colors.white,
-                                        size: 12,
-                                      ),
-                                    ),
-                                  ),
-                                ),
                             ],
                           ),
                         );

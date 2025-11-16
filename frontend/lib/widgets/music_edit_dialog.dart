@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../models/song.dart';
-import '../models/tag.dart';
-import 'package:provider/provider.dart';
-import '../services/tag_store.dart';
 import '../widgets/tag_management_dialog.dart';
 import '../utils/utils.dart';
 
@@ -26,7 +23,6 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
   late TextEditingController _titleController;
   late TextEditingController _artistController;
   late List<String> _selectedTags;
-  late Map<String, Tag> _tagMap;
 
   @override
   void initState() {
@@ -34,7 +30,6 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
     _titleController = TextEditingController(text: widget.song.title);
     _artistController = TextEditingController(text: widget.song.artist);
     _selectedTags = List.from(widget.song.tags);
-    _tagMap = {};
   }
 
   @override
@@ -70,7 +65,6 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    _tagMap = context.select<TagStore, Map<String, Tag>>((s) => s.tagMap);
     return AlertDialog(
       title: const Text('✍️ Edit Music', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       content: SingleChildScrollView(
@@ -111,11 +105,12 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
                 spacing: 8,
                 runSpacing: 8,
                 children: _selectedTags.map((tagName) {
-                  final tag = _tagMap[tagName];
+                  final tagColor = getTagColor(context, tagName);
+                  final textColor = getTagTextColor(tagColor);
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: tag != null ? Color(tag.color) : Colors.grey,
+                      color: tagColor,
                       border: Border.all(color: Colors.black, width: 1.5),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -125,7 +120,7 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
                         Text(
                           tagName,
                           style: TextStyle(
-                            color: tag != null? getTagTextColor(Color(tag.color)) : Colors.white,
+                            color: textColor,
                             fontSize: 12,
                           ),
                         ),
@@ -135,7 +130,7 @@ class _MusicEditDialogState extends State<MusicEditDialog> {
                           child: Icon(
                             LucideIcons.x,
                             size: 14,
-                            color: tag != null? getTagTextColor(Color(tag.color)) : Colors.white,
+                            color: textColor,
                           ),
                         ),
                       ],

@@ -5,12 +5,13 @@ import 'package:provider/provider.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
-import '../models/tag.dart';
+import '../services/tag_store.dart';
 
 
 Color getTagColor(BuildContext context, String tagName) {
-    final tagMap = Provider.of<Map<String, Tag>>(context, listen: false);
-    return Color(tagMap[tagName]?.color ?? Colors.indigo.shade100.toARGB32());
+    final tagStore = Provider.of<TagStore>(context, listen: false);
+    final tag = tagStore.tagMap[tagName];
+    return Color(tag?.color ?? Colors.indigo.shade100.value);
   }
 
 Color getTagTextColor(Color backgroundColor) {

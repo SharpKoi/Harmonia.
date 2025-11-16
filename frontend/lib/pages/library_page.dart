@@ -9,7 +9,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/song.dart';
-import '../models/tag.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/tag_filter_dialog.dart';
 import '../services/music_import_service.dart';
@@ -30,7 +29,6 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage> {
   final List<Song> songs = [];
-  Map<String, Tag> tagMap = {};
   String searchQuery = '';
   bool isLoading = true;
   bool isSearchFocused = false;
@@ -46,9 +44,6 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _loadTagsFromStorage() async {
     try {
       await context.read<TagStore>().load();
-      setState(() {
-        tagMap = context.read<TagStore>().tagMap;
-      });
     } catch (e) {
       logger.e('Error loading tags from storage: $e');
     }
@@ -493,9 +488,7 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget build(BuildContext context) {
     final filteredSongs = _getFilteredSongs();
 
-    return Provider<Map<String, Tag>>.value(
-      value: tagMap,
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           title: const Text('🏛️ Music Library', style: TextStyle(fontSize: 24)),
           actions: [
@@ -618,7 +611,6 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
               ),
         bottomNavigationBar: const MusicControlPane(),
-      ),
-    );
+      );
   }
 } 

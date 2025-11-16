@@ -8,7 +8,7 @@ class Tag {
   final String name;
 
   @HiveField(1)
-  final int color; // 建議用 int 儲存顏色（Flutter Color value）
+  final int color;
 
   Tag({required this.name, required this.color});
 
