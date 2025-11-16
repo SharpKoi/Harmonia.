@@ -3,7 +3,7 @@
 - I almost have no experience or solid knowledges in Flutter development. The codes are mostly produced by LLM.
 - I acknowledge that I engaged the programming in a bit, mainly for improving UI/UX.
 - Even though I didn't test how well LLM would work if no refactoring engaged in, I assume that LLM has its limit to develop in a complex project so I often ask him to refactor the project for more readibility and maintainability.
-- I'm not sure how much a developer needs to implement a well-done application by purely prompting LLM, but I believe that basic CS related knowledges(DS, Alg, Big-O, OS, debugger, ...etc), at least one programming language, and some basic aesthetic sense are the minimal requirements.
+- I'm not sure how much a developer needs to implement a well-done application by purely prompting LLM, but I believe that basic CS related knowledges(DS, Alg, Big-O, OS, debugger, ...etc), at least one programming language, and some basic aesthetic sense are the minimal requirements after the vibe coding work's done.
 - I keep switching my language between English and Chinese and found it just works really smoothly.
 - Cursor AI is surprisingly good at understanding a bundle of requirements I threw to it, and implements them very well. I'll say if we are dreamers then LLM is the dream builder.
 
@@ -59,3 +59,15 @@
     - A background music player
     - A music play control pane at the bottom
 
+## Day 6 - Music Play Page
+- Implement the music play page
+    - play control area
+    - lyrics display
+
+## Day 7 - Play Queue Page
+- Implement play queue visualization
+
+
+## Day 8~ - Refactor
+- Refactor music file import feature
+- Refactor tags related features
